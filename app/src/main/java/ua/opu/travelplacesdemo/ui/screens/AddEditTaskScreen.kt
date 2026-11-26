@@ -2,12 +2,12 @@ package ua.opu.travelplacesdemo.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,24 +29,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ua.opu.travelplacesdemo.data.PlaceCategory
+import ua.opu.travelplacesdemo.data.TaskPriority
 import ua.opu.travelplacesdemo.data.toDisplayName
-import ua.opu.travelplacesdemo.ui.viewmodel.AddEditPlaceUiState
+import ua.opu.travelplacesdemo.ui.viewmodel.AddEditTaskUiState
 
-/**
- * Екран додавання / редагування місця.
- *
- * Це один екран для двох сценаріїв. Якщо uiState.isEditMode == false, користувач
- * додає нове місце. Якщо true — редагує вже існуюче місце.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddEditPlaceScreen(
-    uiState: AddEditPlaceUiState,
-    onNameChange: (String) -> Unit,
-    onCountryChange: (String) -> Unit,
+fun AddEditTaskScreen(
+    uiState: AddEditTaskUiState,
+    onTitleChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
-    onCategoryChange: (PlaceCategory) -> Unit,
+    onPriorityChange: (TaskPriority) -> Unit,
     onSaveClick: () -> Unit,
     onCancelClick: () -> Unit
 ) {
@@ -55,7 +48,7 @@ fun AddEditPlaceScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (uiState.isEditMode) "Редагування місця" else "Нове місце"
+                        text = if (uiState.isEditMode) "Редагування завдання" else "Нове завдання"
                     )
                 },
                 navigationIcon = {
@@ -84,20 +77,11 @@ fun AddEditPlaceScreen(
             )
 
             OutlinedTextField(
-                value = uiState.name,
-                onValueChange = onNameChange,
+                value = uiState.title,
+                onValueChange = onTitleChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Назва місця") },
-                placeholder = { Text("Наприклад: Парк, місто або музей") },
-                singleLine = true
-            )
-
-            OutlinedTextField(
-                value = uiState.country,
-                onValueChange = onCountryChange,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Країна або регіон") },
-                placeholder = { Text("Наприклад: Україна") },
+                label = { Text("Назва завдання") },
+                placeholder = { Text("Наприклад: Купити книгу") },
                 singleLine = true
             )
 
@@ -106,19 +90,19 @@ fun AddEditPlaceScreen(
                 onValueChange = onDescriptionChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Опис") },
-                placeholder = { Text("Коротко опишіть, чому це місце цікаве") },
+                placeholder = { Text("Необов'язково") },
                 minLines = 4
             )
 
             Text(
-                text = "Категорія",
+                text = "Пріоритет",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
 
-            CategorySelector(
-                selectedCategory = uiState.category,
-                onCategoryChange = onCategoryChange
+            PrioritySelector(
+                selectedPriority = uiState.priority,
+                onPriorityChange = onPriorityChange
             )
 
             Row(
@@ -137,85 +121,38 @@ fun AddEditPlaceScreen(
                     onClick = onSaveClick,
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(vertical = 14.dp),
-                    enabled = uiState.name.isNotBlank() && uiState.country.isNotBlank()
+                    enabled = uiState.title.isNotBlank()
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = null
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = if (uiState.isEditMode) "Зберегти" else "Додати")
+                    Text(text = if (uiState.isEditMode) "Зберегти" else "Створити")
                 }
             }
         }
     }
 }
 
-/**
- * Вибір категорії через FilterChip.
- *
- * Тут навмисно не використовується складний DropdownMenu, щоб код був простішим
- * для студентів-початківців.
- */
 @Composable
-private fun CategorySelector(
-    selectedCategory: PlaceCategory,
-    onCategoryChange: (PlaceCategory) -> Unit
+private fun PrioritySelector(
+    selectedPriority: TaskPriority,
+    onPriorityChange: (TaskPriority) -> Unit
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            CategoryChip(
+        TaskPriority.entries.forEach { priority ->
+            FilterChip(
                 modifier = Modifier.weight(1f),
-                category = PlaceCategory.City,
-                selected = selectedCategory == PlaceCategory.City,
-                onClick = { onCategoryChange(PlaceCategory.City) }
-            )
-            CategoryChip(
-                modifier = Modifier.weight(1f),
-                category = PlaceCategory.Nature,
-                selected = selectedCategory == PlaceCategory.Nature,
-                onClick = { onCategoryChange(PlaceCategory.Nature) }
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            CategoryChip(
-                modifier = Modifier.weight(1f),
-                category = PlaceCategory.Museum,
-                selected = selectedCategory == PlaceCategory.Museum,
-                onClick = { onCategoryChange(PlaceCategory.Museum) }
-            )
-            CategoryChip(
-                modifier = Modifier.weight(1f),
-                category = PlaceCategory.Beach,
-                selected = selectedCategory == PlaceCategory.Beach,
-                onClick = { onCategoryChange(PlaceCategory.Beach) }
+                selected = selectedPriority == priority,
+                onClick = { onPriorityChange(priority) },
+                label = {
+                    Text(text = priority.toDisplayName())
+                }
             )
         }
     }
-}
-
-@Composable
-private fun CategoryChip(
-    modifier: Modifier = Modifier,
-    category: PlaceCategory,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    FilterChip(
-        modifier = modifier,
-        selected = selected,
-        onClick = onClick,
-        label = {
-            Text(text = category.toDisplayName())
-        }
-    )
 }

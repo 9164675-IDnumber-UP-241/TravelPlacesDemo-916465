@@ -7,15 +7,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ua.opu.travelplacesdemo.navigation.AppNavigation
 import ua.opu.travelplacesdemo.ui.theme.TravelPlacesDemoTheme
-import ua.opu.travelplacesdemo.ui.viewmodel.TravelPlacesViewModel
+import ua.opu.travelplacesdemo.ui.viewmodel.TasksViewModel
 
-/**
- * Головна Activity застосунку.
- *
- * У Compose-застосунку Activity зазвичай тільки запускає тему, створює ViewModel
- * і передає її в навігаційний граф. Основна логіка розміщується не тут,
- * а у ViewModel та composable-екранах.
- */
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,10 +17,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             TravelPlacesDemoTheme {
-                val travelPlacesViewModel: TravelPlacesViewModel = viewModel()
+                val tasksViewModel: TasksViewModel = viewModel()
 
                 AppNavigation(
-                    viewModel = travelPlacesViewModel
+                    viewModel = tasksViewModel
                 )
             }
         }

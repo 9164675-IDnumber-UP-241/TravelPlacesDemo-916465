@@ -10,150 +10,133 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import ua.opu.travelplacesdemo.ui.screens.AddEditPlaceScreen
-import ua.opu.travelplacesdemo.ui.screens.PlaceDetailsScreen
-import ua.opu.travelplacesdemo.ui.screens.PlacesListScreen
-import ua.opu.travelplacesdemo.ui.viewmodel.TravelPlacesViewModel
+import ua.opu.travelplacesdemo.ui.screens.AddEditTaskScreen
+import ua.opu.travelplacesdemo.ui.screens.TaskDetailsScreen
+import ua.opu.travelplacesdemo.ui.screens.TasksListScreen
+import ua.opu.travelplacesdemo.ui.viewmodel.TasksViewModel
 
-/**
- * Об'єкт із маршрутами застосунку.
- *
- * Константи потрібні, щоб не писати рядки маршрутів вручну в різних місцях.
- * Це зменшує ризик помилки в назві маршруту.
- */
 object AppRoutes {
-    const val PLACES_LIST = "places_list"
-    const val PLACE_ADD = "place_add"
-    const val PLACE_EDIT = "place_edit/{placeId}"
-    const val PLACE_DETAILS = "place_details/{placeId}"
+    const val TASKS_LIST = "tasks_list"
+    const val TASK_ADD = "task_add"
+    const val TASK_EDIT = "task_edit/{taskId}"
+    const val TASK_DETAILS = "details/{taskId}"
 
-    fun placeEdit(placeId: Int): String {
-        return "place_edit/$placeId"
+    fun taskEdit(taskId: Int): String {
+        return "task_edit/$taskId"
     }
 
-    fun placeDetails(placeId: Int): String {
-        return "place_details/$placeId"
+    fun taskDetails(taskId: Int): String {
+        return "details/$taskId"
     }
 }
 
-/**
- * Навігаційний граф застосунку.
- *
- * У цьому файлі описано, які екрани є в застосунку та як між ними переходити.
- * Важливо: між екранами передається тільки id об'єкта, а не весь TravelPlace.
- */
 @Composable
 fun AppNavigation(
-    viewModel: TravelPlacesViewModel,
+    viewModel: TasksViewModel,
     navController: NavHostController = rememberNavController()
 ) {
     NavHost(
         navController = navController,
-        startDestination = AppRoutes.PLACES_LIST
+        startDestination = AppRoutes.TASKS_LIST
     ) {
-        composable(route = AppRoutes.PLACES_LIST) {
-            val uiState by viewModel.placesListUiState.collectAsState()
+        composable(route = AppRoutes.TASKS_LIST) {
+            val uiState by viewModel.tasksListUiState.collectAsState()
 
-            PlacesListScreen(
+            TasksListScreen(
                 uiState = uiState,
                 onAddClick = {
-                    viewModel.prepareNewPlace()
-                    navController.navigate(AppRoutes.PLACE_ADD)
+                    viewModel.prepareNewTask()
+                    navController.navigate(AppRoutes.TASK_ADD)
                 },
-                onPlaceClick = { placeId ->
-                    navController.navigate(AppRoutes.placeDetails(placeId))
+                onTaskClick = { taskId ->
+                    navController.navigate(AppRoutes.taskDetails(taskId))
                 }
             )
         }
 
-        composable(route = AppRoutes.PLACE_ADD) {
-            val uiState by viewModel.addEditPlaceUiState.collectAsState()
+        composable(route = AppRoutes.TASK_ADD) {
+            val uiState by viewModel.addEditTaskUiState.collectAsState()
 
-            AddEditPlaceScreen(
+            AddEditTaskScreen(
                 uiState = uiState,
-                onNameChange = viewModel::updateName,
-                onCountryChange = viewModel::updateCountry,
+                onTitleChange = viewModel::updateTitle,
                 onDescriptionChange = viewModel::updateDescription,
-                onCategoryChange = viewModel::updateCategory,
+                onPriorityChange = viewModel::updatePriority,
                 onSaveClick = {
-                    viewModel.savePlace()
-                    navController.popBackStack()
+                    viewModel.saveTask()
+                    navController.popBackStack(route = AppRoutes.TASKS_LIST, inclusive = false)
                 },
                 onCancelClick = {
-                    navController.popBackStack()
+                    navController.popBackStack(route = AppRoutes.TASKS_LIST, inclusive = false)
                 }
             )
         }
 
         composable(
-            route = AppRoutes.PLACE_EDIT,
+            route = AppRoutes.TASK_EDIT,
             arguments = listOf(
-                navArgument("placeId") {
+                navArgument("taskId") {
                     type = NavType.IntType
                 }
             )
         ) { backStackEntry ->
-            val placeId = backStackEntry.arguments?.getInt("placeId")
+            val taskId = backStackEntry.arguments?.getInt("taskId")
 
-            LaunchedEffect(placeId) {
-                if (placeId != null) {
-                    viewModel.prepareEditPlace(placeId)
+            LaunchedEffect(taskId) {
+                if (taskId != null) {
+                    viewModel.prepareEditTask(taskId)
                 }
             }
 
-            val uiState by viewModel.addEditPlaceUiState.collectAsState()
+            val uiState by viewModel.addEditTaskUiState.collectAsState()
 
-            AddEditPlaceScreen(
+            AddEditTaskScreen(
                 uiState = uiState,
-                onNameChange = viewModel::updateName,
-                onCountryChange = viewModel::updateCountry,
+                onTitleChange = viewModel::updateTitle,
                 onDescriptionChange = viewModel::updateDescription,
-                onCategoryChange = viewModel::updateCategory,
+                onPriorityChange = viewModel::updatePriority,
                 onSaveClick = {
-                    viewModel.savePlace()
-                    navController.popBackStack()
+                    viewModel.saveTask()
+                    navController.popBackStack(route = AppRoutes.TASKS_LIST, inclusive = false)
                 },
                 onCancelClick = {
-                    navController.popBackStack()
+                    navController.popBackStack(route = AppRoutes.TASKS_LIST, inclusive = false)
                 }
             )
         }
 
         composable(
-            route = AppRoutes.PLACE_DETAILS,
+            route = AppRoutes.TASK_DETAILS,
             arguments = listOf(
-                navArgument("placeId") {
+                navArgument("taskId") {
                     type = NavType.IntType
                 }
             )
         ) { backStackEntry ->
-            val placeId = backStackEntry.arguments?.getInt("placeId")
+            val taskId = backStackEntry.arguments?.getInt("taskId")
 
-            LaunchedEffect(placeId) {
-                if (placeId != null) {
-                    viewModel.prepareDetails(placeId)
+            LaunchedEffect(taskId) {
+                if (taskId != null) {
+                    viewModel.prepareDetails(taskId)
                 }
             }
 
-            val uiState by viewModel.placeDetailsUiState.collectAsState()
+            val uiState by viewModel.taskDetailsUiState.collectAsState()
 
-            PlaceDetailsScreen(
+            TaskDetailsScreen(
                 uiState = uiState,
                 onBackClick = {
                     navController.popBackStack()
                 },
-                onEditClick = { editPlaceId ->
-                    navController.navigate(AppRoutes.placeEdit(editPlaceId))
+                onEditClick = { id ->
+                    navController.navigate(AppRoutes.taskEdit(id))
                 },
-                onDeleteClick = { deletePlaceId ->
-                    viewModel.deletePlace(deletePlaceId)
-                    navController.popBackStack()
+                onDeleteClick = { id ->
+                    viewModel.deleteTask(id)
+                    navController.popBackStack(route = AppRoutes.TASKS_LIST, inclusive = false)
                 },
-                onInterestLevelChange = { editPlaceId, level ->
-                    viewModel.updateInterestLevel(editPlaceId, level)
-                },
-                onVisitedChange = { editPlaceId, visited ->
-                    viewModel.updateVisited(editPlaceId, visited)
+                onToggleDoneClick = { id ->
+                    viewModel.toggleDone(id)
                 }
             )
         }
