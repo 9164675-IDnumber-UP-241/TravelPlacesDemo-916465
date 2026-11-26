@@ -1,51 +1,73 @@
 package ua.opu.travelplacesdemo.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import ua.opu.travelplacesdemo.data.Task
+import kotlinx.coroutines.launch
 import ua.opu.travelplacesdemo.data.TaskPriority
+import ua.opu.travelplacesdemo.data.repository.TaskRepository
 
-class TasksViewModel : ViewModel() {
+class TasksViewModel(
+    private val repository: TaskRepository
+) : ViewModel() {
 
-    private val _tasks = MutableStateFlow(
-        listOf(
-            Task(1, "Здати лабораторну", "Протокол і репозиторій на GitHub", TaskPriority.HIGH, isDone = false),
-            Task(2, "Купити продукти", "Молоко, хліб, яйця", TaskPriority.MEDIUM, isDone = false),
-            Task(3, "Прочитати статтю", "", TaskPriority.LOW, isDone = true)
+    val tasksListUiState: StateFlow<TasksListUiState> = repository.tasks
+        .map { TasksListUiState(tasks = it) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = TasksListUiState()
         )
-    )
-
-    private val _tasksListUiState = MutableStateFlow(TasksListUiState(tasks = _tasks.value))
-    val tasksListUiState: StateFlow<TasksListUiState> = _tasksListUiState.asStateFlow()
 
     private val _addEditTaskUiState = MutableStateFlow(AddEditTaskUiState())
     val addEditTaskUiState: StateFlow<AddEditTaskUiState> = _addEditTaskUiState.asStateFlow()
 
-    private val _taskDetailsUiState = MutableStateFlow(TaskDetailsUiState())
-    val taskDetailsUiState: StateFlow<TaskDetailsUiState> = _taskDetailsUiState.asStateFlow()
+    private val _selectedTaskId = MutableStateFlow<Int?>(null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val taskDetailsUiState: StateFlow<TaskDetailsUiState> = _selectedTaskId
+        .flatMapLatest { id ->
+            if (id == null) {
+                flowOf(TaskDetailsUiState())
+            } else {
+                repository.getTaskById(id).map { TaskDetailsUiState(task = it) }
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = TaskDetailsUiState()
+        )
 
     fun prepareNewTask() {
         _addEditTaskUiState.value = AddEditTaskUiState(isEditMode = false)
     }
 
     fun prepareEditTask(taskId: Int) {
-        val task = _tasks.value.firstOrNull { it.id == taskId } ?: return
+        viewModelScope.launch {
+            val task = repository.getTaskOnce(taskId) ?: return@launch
 
-        _addEditTaskUiState.value = AddEditTaskUiState(
-            taskId = task.id,
-            title = task.title,
-            description = task.description,
-            priority = task.priority,
-            isEditMode = true
-        )
+            _addEditTaskUiState.value = AddEditTaskUiState(
+                taskId = task.id,
+                title = task.title,
+                description = task.description,
+                priority = task.priority,
+                isEditMode = true
+            )
+        }
     }
 
     fun prepareDetails(taskId: Int) {
-        val task = _tasks.value.firstOrNull { it.id == taskId }
-        _taskDetailsUiState.value = TaskDetailsUiState(task = task)
+        _selectedTaskId.value = taskId
     }
 
     fun updateTitle(title: String) {
@@ -62,67 +84,42 @@ class TasksViewModel : ViewModel() {
 
     fun saveTask() {
         val state = _addEditTaskUiState.value
-
         if (state.title.isBlank()) return
 
-        if (state.isEditMode) {
-            updateExistingTask(state)
-        } else {
-            addNewTask(state)
-        }
+        viewModelScope.launch {
+            val editId = state.taskId
 
-        refreshListState()
-    }
+            if (state.isEditMode && editId != null) {
+                val existing = repository.getTaskOnce(editId) ?: return@launch
 
-    fun toggleDone(taskId: Int) {
-        _tasks.update { list ->
-            list.map { if (it.id == taskId) it.copy(isDone = !it.isDone) else it }
-        }
-
-        prepareDetails(taskId)
-        refreshListState()
-    }
-
-    fun deleteTask(taskId: Int) {
-        _tasks.update { list -> list.filterNot { it.id == taskId } }
-        refreshListState()
-    }
-
-    private fun addNewTask(state: AddEditTaskUiState) {
-        val newTask = Task(
-            id = generateNextId(),
-            title = state.title.trim(),
-            description = state.description.trim(),
-            priority = state.priority,
-            isDone = false
-        )
-
-        _tasks.update { list -> list + newTask }
-    }
-
-    private fun updateExistingTask(state: AddEditTaskUiState) {
-        val taskId = state.taskId ?: return
-
-        _tasks.update { list ->
-            list.map {
-                if (it.id == taskId) {
-                    it.copy(
+                repository.updateTask(
+                    existing.copy(
                         title = state.title.trim(),
                         description = state.description.trim(),
                         priority = state.priority
                     )
-                } else {
-                    it
-                }
+                )
+            } else {
+                repository.addTask(
+                    title = state.title.trim(),
+                    description = state.description.trim(),
+                    priority = state.priority
+                )
             }
         }
     }
 
-    private fun refreshListState() {
-        _tasksListUiState.value = TasksListUiState(tasks = _tasks.value)
+    fun toggleDone(taskId: Int) {
+        viewModelScope.launch {
+            val task = repository.getTaskOnce(taskId) ?: return@launch
+            repository.updateTask(task.copy(isDone = !task.isDone))
+        }
     }
 
-    private fun generateNextId(): Int {
-        return (_tasks.value.maxOfOrNull { it.id } ?: 0) + 1
+    fun deleteTask(taskId: Int) {
+        viewModelScope.launch {
+            val task = repository.getTaskOnce(taskId) ?: return@launch
+            repository.deleteTask(task)
+        }
     }
 }
